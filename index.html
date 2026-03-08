@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dynamic Promo Bar & Cart Simulation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black: #0a0a0a;
+      --white: #fafafa;
+      --accent: #c8a96e;
+      --accent-dark: #a8893e;
+      --bg: #f5f0eb;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #6b6b6b;
+      --border: #e0d8ce;
+      --success: #2d7a4f;
+      --success-bg: #e6f4ec;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ─── PROMO BAR ─── */
+    #promo-bar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: var(--black);
+      color: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 13px 56px;
+      transition: max-height 0.4s ease, padding 0.4s ease, opacity 0.3s ease;
+      max-height: 60px;
+      overflow: hidden;
+      letter-spacing: 0.03em;
+    }
+
+    #promo-bar.hidden {
+      max-height: 0;
+      padding: 0 56px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #promo-message {
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-align: center;
+      transition: color 0.3s ease;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    #promo-message.unlocked {
+      color: var(--accent);
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      max-width: 480px;
+    }
+
+    #promo-progress {
+      flex: 1;
+      height: 3px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #promo-progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      width: 0%;
+    }
+
+    #promo-close {
+      position: absolute;
+      right: 16px;
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.55);
+      cursor: pointer;
+      font-size: 1.3rem;
+      line-height: 1;
+      padding: 4px 8px;
+      transition: color 0.2s;
+    }
+    #promo-close:hover { color: var(--white); }
+
+    /* ─── HEADER ─── */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--black);
+      letter-spacing: -0.01em;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .cart-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .cart-total-display {
+      background: var(--black);
+      color: var(--white);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.3s;
+    }
+
+    .cart-total-display.unlocked {
+      background: var(--success);
+    }
+
+    /* ─── MAIN ─── */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 60px 24px 100px;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent-dark);
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--black);
+      margin-bottom: 40px;
+      letter-spacing: -0.02em;
+    }
+
+    /* ─── PRODUCT GRID ─── */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 24px;
+      margin-bottom: 48px;
+    }
+
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.09);
+    }
+
+    .product-image {
+      width: 100%;
+      aspect-ratio: 4/3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+      background: linear-gradient(135deg, var(--bg) 0%, #ede6dc 100%);
+    }
+
+    .product-info {
+      padding: 20px 22px 22px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .product-category {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .product-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--black);
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+
+    .product-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 18px;
+      flex: 1;
+    }
+
+    .product-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .product-price {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--black);
+    }
+
+    .add-to-cart {
+      background: var(--black);
+      color: var(--white);
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    .add-to-cart:hover {
+      background: #2a2a2a;
+      transform: scale(1.03);
+    }
+
+    .add-to-cart:active { transform: scale(0.97); }
+
+    .add-to-cart.added {
+      background: var(--success);
+      animation: pop 0.3s ease;
+    }
+
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    /* ─── CART SUMMARY ─── */
+    .cart-summary {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .cart-summary-info {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+    }
+
+    .cart-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .cart-amount {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--black);
+      font-variant-numeric: tabular-nums;
+      transition: color 0.3s;
+    }
+
+    .cart-amount.unlocked { color: var(--success); }
+
+    .shipping-status {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .shipping-status .remaining {
+      color: var(--accent-dark);
+      font-weight: 700;
+    }
+
+    .shipping-status .free {
+      color: var(--success);
+      font-weight: 700;
+    }
+
+    #clear-cart {
+      background: none;
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      padding: 10px 22px;
+      border-radius: 8px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+      white-space: nowrap;
+    }
+
+    #clear-cart:hover {
+      border-color: #c0392b;
+      color: #c0392b;
+      background: #fff5f5;
+    }
+
+    /* ─── TOAST ─── */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--black);
+      color: var(--white);
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 9999;
+      max-width: 260px;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 640px) {
+      header { padding: 16px 20px; }
+      main { padding: 40px 16px 80px; }
+      .section-title { font-size: 1.6rem; }
+      .cart-summary { padding: 20px; }
+      .cart-amount { font-size: 1.6rem; }
+      #promo-bar { padding: 12px 48px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PROMO BAR -->
+  <div id="promo-bar">
+    <div class="progress-wrap">
+      <span id="promo-message">You are $100 away from Free Shipping!</span>
+      <div id="promo-progress">
+        <div id="promo-progress-bar"></div>
+      </div>
+    </div>
+    <button id="promo-close" aria-label="Close promo bar">&#x2715;</button>
+  </div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">M<span>A</span>ISON</div>
+    <div class="cart-badge">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+      </svg>
+      Cart:
+      <span class="cart-total-display" id="header-total">$0.00</span>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+    <div class="section-label">New Arrivals</div>
+    <div class="section-title">Featured Products</div>
+
+    <div class="product-grid">
+
+      <!-- Product 1 -->
+      <div class="product-card">
+        <div class="product-image">🕯️</div>
+        <div class="product-info">
+          <div class="product-category">Home & Living</div>
+          <div class="product-name">Amber Dusk Candle</div>
+          <div class="product-desc">Hand-poured soy wax with notes of sandalwood, vanilla, and smoked amber. Burns for 60+ hours.</div>
+          <div class="product-footer">
+            <div class="product-price">$30</div>
+            <button class="add-to-cart" data-price="30" data-name="Amber Dusk Candle">+ Add to Cart</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product 2 -->
+      <div class="product-card">
+        <div class="product-image">🧴</div>
+        <div class="product-info">
+          <div class="product-category">Skincare</div>
+          <div class="product-name">Gold Serum Elixir</div>
+          <div class="product-desc">24K gold-infused face serum with hyaluronic acid and rosehip oil. Radiance-boosting formula.</div>
+          <div class="product-footer">
+            <div class="product-price">$50</div>
+            <button class="add-to-cart" data-price="50" data-name="Gold Serum Elixir">+ Add to Cart</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product 3 -->
+      <div class="product-card">
+        <div class="product-image">👜</div>
+        <div class="product-info">
+          <div class="product-category">Accessories</div>
+          <div class="product-name">Cognac Leather Clutch</div>
+          <div class="product-desc">Full-grain vegetable-tanned leather. Brass hardware. Fits essentials for a night out.</div>
+          <div class="product-footer">
+            <div class="product-price">$80</div>
+            <button class="add-to-cart" data-price="80" data-name="Cognac Leather Clutch">+ Add to Cart</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- CART SUMMARY -->
+    <div class="cart-summary">
+      <div>
+        <div class="cart-label">Cart Total</div>
+        <div class="cart-amount" id="cart-total-display">$0.00</div>
+        <div class="shipping-status" id="shipping-status">
+          Add <span class="remaining">$100.00</span> more to unlock free shipping
+        </div>
+      </div>
+      <button id="clear-cart">🗑 Clear Cart</button>
+    </div>
+  </main>
+
+  <!-- TOAST -->
+  <div id="toast"></div>
+
+  <script>
+    // ─── STATE ───────────────────────────────────────────────
+    const FREE_SHIPPING_THRESHOLD = 100;
+    let cartTotal = 0;
+
+    // ─── ELEMENTS ────────────────────────────────────────────
+    const promoBar        = document.getElementById('promo-bar');
+    const promoMessage    = document.getElementById('promo-message');
+    const promoProgressBar= document.getElementById('promo-progress-bar');
+    const promoClose      = document.getElementById('promo-close');
+    const clearCartBtn    = document.getElementById('clear-cart');
+    const cartTotalDisplay= document.getElementById('cart-total-display');
+    const headerTotal     = document.getElementById('header-total');
+    const shippingStatus  = document.getElementById('shipping-status');
+    const toast           = document.getElementById('toast');
+
+    // ─── PROMO BAR: localStorage state ───────────────────────
+    function isPromoClosed() {
+      return localStorage.getItem('promoClosed') === 'true';
+    }
+
+    function hidePromoBar(save = true) {
+      promoBar.classList.add('hidden');
+      if (save) localStorage.setItem('promoClosed', 'true');
+    }
+
+    // On page load — respect saved state
+    if (isPromoClosed()) {
+      hidePromoBar(false);
+    }
+
+    promoClose.addEventListener('click', () => hidePromoBar(true));
+
+    // ─── UPDATE UI ───────────────────────────────────────────
+    function updateUI() {
+      const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - cartTotal);
+      const progress  = Math.min(100, (cartTotal / FREE_SHIPPING_THRESHOLD) * 100);
+      const unlocked  = cartTotal >= FREE_SHIPPING_THRESHOLD;
+
+      // Progress bar
+      promoProgressBar.style.width = progress + '%';
+
+      // Promo message
+      if (unlocked) {
+        promoMessage.textContent = "🎉 Congratulations! You've unlocked Free Shipping!";
+        promoMessage.classList.add('unlocked');
+      } else {
+        promoMessage.textContent = `You are $${remaining.toFixed(2)} away from Free Shipping!`;
+        promoMessage.classList.remove('unlocked');
+      }
+
+      // Cart total displays
+      const fmt = `$${cartTotal.toFixed(2)}`;
+      cartTotalDisplay.textContent = fmt;
+      headerTotal.textContent = fmt;
+
+      cartTotalDisplay.classList.toggle('unlocked', unlocked);
+      headerTotal.classList.toggle('unlocked', unlocked);
+
+      // Shipping status text
+      if (unlocked) {
+        shippingStatus.innerHTML = '<span class="free">✓ Free Shipping Unlocked!</span>';
+      } else {
+        shippingStatus.innerHTML = `Add <span class="remaining">$${remaining.toFixed(2)}</span> more to unlock free shipping`;
+      }
+    }
+
+    // ─── TOAST ───────────────────────────────────────────────
+    let toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // ─── ADD TO CART ─────────────────────────────────────────
+    document.querySelectorAll('.add-to-cart').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const price = parseFloat(btn.dataset.price);
+        const name  = btn.dataset.name;
+
+        cartTotal += price;
+        updateUI();
+
+        // Button flash
+        btn.classList.add('added');
+        btn.textContent = '✓ Added!';
+        setTimeout(() => {
+          btn.classList.remove('added');
+          btn.textContent = '+ Add to Cart';
+        }, 900);
+
+        showToast(`${name} added — $${price}.00`);
+
+        // If bar was closed, reopen it on cart update (optional UX)
+        // Uncomment next lines if you want bar to reappear on add:
+        // promoBar.classList.remove('hidden');
+        // localStorage.removeItem('promoClosed');
+      });
+    });
+
+    // ─── CLEAR CART ──────────────────────────────────────────
+    clearCartBtn.addEventListener('click', () => {
+      if (cartTotal === 0) return;
+      cartTotal = 0;
+      updateUI();
+      showToast('Cart cleared.');
+    });
+
+    // ─── INIT ────────────────────────────────────────────────
+    updateUI();
+  </script>
+</body>
+</html>
